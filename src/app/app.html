@@ -325,13 +325,94 @@
                 }
               </div>
 
-              <h1 class="font-display text-3xl sm:text-4xl font-bold text-[#1E1B18] leading-tight">
-                {{ evt.title }}
-              </h1>
+              @if (!isEditingEventHeader()) {
+                <div class="space-y-3">
+                  <div class="flex items-start justify-between gap-3">
+                    <h1 class="font-display text-3xl sm:text-4xl font-bold text-[#1E1B18] leading-tight">
+                      {{ evt.title }}
+                    </h1>
+                    @if (canEditActiveEvent()) {
+                      <button
+                        type="button"
+                        (click)="startEditEventHeader(evt)"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#5C5346] hover:text-[#1E1B18] bg-[#F7F2E7] hover:bg-[#EDE4D1] border border-[#E6DEC8] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer mt-1"
+                        title="Modifier le titre et la description de l'atelier"
+                      >
+                        <mat-icon class="!text-sm !w-4 !h-4">edit</mat-icon>
+                        <span>Modifier</span>
+                      </button>
+                    }
+                  </div>
 
-              <p class="text-base text-[#5C5346] leading-relaxed max-w-2xl">
-                {{ evt.subtitle || 'Préparez vos listes de souhaits, découvrez votre mission secrète avec votre code PIN et échangez anonymement avant le jour J.' }}
-              </p>
+                  <p class="text-base text-[#5C5346] leading-relaxed max-w-2xl">
+                    {{ evt.subtitle || 'Préparez vos listes de souhaits, découvrez votre mission secrète avec votre code PIN et échangez anonymement avant le jour J.' }}
+                  </p>
+                </div>
+              } @else {
+                <form
+                  [formGroup]="editEventHeaderForm"
+                  (ngSubmit)="submitEditEventHeader()"
+                  class="space-y-3 bg-[#F7F2E7]/80 border border-[#E6DEC8] rounded-xl p-4"
+                >
+                  <div>
+                    <label for="editEventTitle" class="block text-xs font-semibold text-[#1E1B18] mb-1">
+                      Titre de l'atelier
+                    </label>
+                    <input
+                      id="editEventTitle"
+                      type="text"
+                      formControlName="title"
+                      maxlength="100"
+                      placeholder="Ex. Noël des Lutins 2026"
+                      class="w-full px-3 py-2 font-display text-xl font-bold text-[#1E1B18] bg-white border border-[#E6DEC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E32]"
+                    />
+                    @if (editEventHeaderForm.controls.title.touched && editEventHeaderForm.controls.title.invalid) {
+                      <p class="text-xs text-[#C81E32] mt-1">
+                        Le titre doit contenir entre 2 et 100 caractères.
+                      </p>
+                    }
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <label for="editEventSubtitle" class="block text-xs font-semibold text-[#1E1B18]">
+                        Description / message d'accueil
+                      </label>
+                      <span class="text-[11px] font-mono-tabular text-[#5C5346]">
+                        {{ editEventHeaderForm.controls.subtitle.value.length }}/240
+                      </span>
+                    </div>
+                    <textarea
+                      id="editEventSubtitle"
+                      rows="3"
+                      formControlName="subtitle"
+                      maxlength="240"
+                      placeholder="Ex. Préparez vos listes de souhaits et échangez anonymement avant le jour J."
+                      class="w-full px-3 py-2 text-sm text-[#1E1B18] bg-white border border-[#E6DEC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E32] resize-none"
+                    ></textarea>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      (click)="cancelEditEventHeader()"
+                      [disabled]="isSavingEventHeader()"
+                      class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#5C5346] hover:text-[#1E1B18] bg-white hover:bg-[#EDE4D1]/60 border border-[#E6DEC8] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <mat-icon class="!text-sm !w-4 !h-4">close</mat-icon>
+                      <span>Annuler</span>
+                    </button>
+                    <button
+                      type="submit"
+                      [disabled]="editEventHeaderForm.invalid || isSavingEventHeader()"
+                      class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <mat-icon class="!text-sm !w-4 !h-4">check</mat-icon>
+                      <span>{{ isSavingEventHeader() ? 'Enregistrement...' : 'Enregistrer' }}</span>
+                    </button>
+                  </div>
+                </form>
+              }
             </div>
 
             <div class="pt-4 border-t border-[#E6DEC8] flex flex-wrap items-center justify-between gap-4">
@@ -360,28 +441,176 @@
             </div>
           </div>
 
-          <!-- Colonne droite : Illustration de l'atelier du Père Noël avec fallback résilient -->
+          <!-- Colonne droite : Illustration / Photo de l'atelier du Père Noël avec personnalisation organisateur -->
           <div class="lg:col-span-5 relative rounded-2xl overflow-hidden border border-[#E6DEC8] bg-[#2C1810] min-h-[260px]">
-            @if (!brokenImages()['hero']) {
-              <img
-                [src]="heroImageUrl"
-                alt="Illustration chaleureuse de l'atelier du Père Noël avec jouets en bois et cadeaux emballés"
-                referrerpolicy="no-referrer"
-                (error)="onImageError('hero')"
-                class="w-full h-full object-cover"
-              />
-            } @else {
-              <div class="w-full h-full flex flex-col items-center justify-center p-8 text-center text-[#FFFDF9] bg-gradient-to-br from-[#7C2D12] to-[#1E1B18]">
-                <mat-icon class="!text-5xl !w-12 !h-12 text-[#F59E0B] mb-2">forest</mat-icon>
-                <p class="font-display text-lg font-semibold">L'Atelier du Père Noël Secret</p>
+            @if (!isEditingEventPhoto()) {
+              @if (!brokenImages()['hero']) {
+                <img
+                  [src]="activeHeroImageUrl()"
+                  alt="Photo ou illustration de l'atelier Secret Santa"
+                  referrerpolicy="no-referrer"
+                  (error)="onImageError('hero')"
+                  class="w-full h-full object-cover"
+                />
+              } @else {
+                <div class="w-full h-full flex flex-col items-center justify-center p-8 text-center text-[#FFFDF9] bg-gradient-to-br from-[#7C2D12] to-[#1E1B18]">
+                  <mat-icon class="!text-5xl !w-12 !h-12 text-[#F59E0B] mb-2">forest</mat-icon>
+                  <p class="font-display text-lg font-semibold">L'Atelier du Père Noël Secret</p>
+                </div>
+              }
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-6 text-white">
+                <p class="text-xs font-medium text-amber-200">Compte à rebours de l'atelier</p>
+                <p class="font-display text-2xl font-bold mt-0.5">
+                  Plus que <span class="font-mono-tabular">{{ daysUntilEvent() }}</span> jours avant l'ouverture des cadeaux
+                </p>
               </div>
+              @if (canEditActiveEvent()) {
+                <button
+                  type="button"
+                  (click)="startEditEventPhoto(evt)"
+                  class="absolute top-3.5 right-3.5 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#1E1B18] bg-white/90 hover:bg-white border border-[#E6DEC8] rounded-xl shadow-sm backdrop-blur-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Modifier la photo de l'atelier"
+                >
+                  <mat-icon class="!text-sm !w-4 !h-4 text-[#C81E32]">photo_camera</mat-icon>
+                  <span>Modifier la photo</span>
+                </button>
+              }
+            } @else {
+              <form
+                [formGroup]="editEventPhotoForm"
+                (ngSubmit)="submitEditEventPhoto()"
+                class="h-full bg-[#FFFDF9] p-4 sm:p-5 flex flex-col justify-between gap-3.5 text-[#1E1B18]"
+              >
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <mat-icon class="!text-base !w-4 !h-4 text-[#C81E32]">photo_camera</mat-icon>
+                      <h3 class="text-xs font-bold uppercase tracking-wide text-[#1E1B18]">
+                        Photo de l'atelier
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      (click)="cancelEditEventPhoto()"
+                      class="p-1 text-[#5C5346] hover:text-[#1E1B18] rounded-lg hover:bg-[#EDE4D1]/60 transition-colors cursor-pointer"
+                      aria-label="Fermer l'éditeur de photo"
+                    >
+                      <mat-icon class="!text-base !w-4 !h-4">close</mat-icon>
+                    </button>
+                  </div>
+
+                  <!-- Aperçu + import de fichier local -->
+                  <div class="flex items-center gap-3">
+                    <div class="w-24 h-16 rounded-xl overflow-hidden border border-[#E6DEC8] bg-[#2C1810] shrink-0">
+                      <img
+                        [src]="draftPhotoUrl() || heroImageUrl"
+                        alt="Aperçu de la photo sélectionnée pour l'atelier"
+                        referrerpolicy="no-referrer"
+                        class="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div class="flex-1 min-w-0 space-y-1">
+                      <label
+                        for="workshopPhotoUpload"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C81E32] hover:bg-[#A61728] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <mat-icon class="!text-sm !w-4 !h-4">upload</mat-icon>
+                        <span>{{ isProcessingPhotoFile() ? 'Optimisation...' : 'Importer une photo' }}</span>
+                      </label>
+                      <input
+                        id="workshopPhotoUpload"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        (change)="onWorkshopPhotoFileSelected($event)"
+                        class="sr-only"
+                      />
+                      <p class="text-[11px] text-[#5C5346] leading-snug">
+                        JPEG, PNG ou WebP · redimensionnée, métadonnées EXIF supprimées.
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Illustrations festives prédéfinies -->
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-semibold text-[#5C5346]">
+                      Ou choisir une illustration festive :
+                    </span>
+                    <div class="grid grid-cols-4 gap-2">
+                      @for (preset of workshopPhotoPresets; track preset.url) {
+                        <button
+                          type="button"
+                          (click)="selectPhotoPreset(preset.url)"
+                          [title]="preset.label"
+                          class="relative aspect-4/3 rounded-lg overflow-hidden border-2 transition-all cursor-pointer"
+                          [class.border-[#C81E32]]="(draftPhotoUrl() || heroImageUrl) === preset.url"
+                          [class.border-[#E6DEC8]]="(draftPhotoUrl() || heroImageUrl) !== preset.url"
+                        >
+                          <img
+                            [src]="preset.url"
+                            [alt]="preset.label"
+                            referrerpolicy="no-referrer"
+                            class="w-full h-full object-cover"
+                          />
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  <!-- Lien HTTPS optionnel -->
+                  <div>
+                    <label for="workshopPhotoUrl" class="block text-[11px] font-semibold text-[#5C5346] mb-1">
+                      Ou coller un lien d'image sécurisé (HTTPS) :
+                    </label>
+                    <input
+                      id="workshopPhotoUrl"
+                      type="url"
+                      formControlName="imageUrl"
+                      maxlength="1000"
+                      (input)="onPhotoUrlInputChange()"
+                      placeholder="https://exemple.com/photo-noel.jpg"
+                      class="w-full px-3 py-1.5 text-xs bg-white border border-[#E6DEC8] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C81E32]"
+                    />
+                  </div>
+
+                  @if (photoEditorError(); as photoErr) {
+                    <p class="text-[11px] font-medium text-[#C81E32]">
+                      {{ photoErr }}
+                    </p>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6DEC8]">
+                  <button
+                    type="button"
+                    (click)="resetDraftPhotoToDefault()"
+                    [disabled]="isSavingEventPhoto() || isProcessingPhotoFile()"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-[#5C5346] hover:text-[#1E1B18] cursor-pointer disabled:opacity-50"
+                  >
+                    <mat-icon class="!text-sm !w-4 !h-4">restart_alt</mat-icon>
+                    <span>Par défaut</span>
+                  </button>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="cancelEditEventPhoto()"
+                      [disabled]="isSavingEventPhoto()"
+                      class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#5C5346] hover:text-[#1E1B18] bg-white hover:bg-[#EDE4D1]/60 border border-[#E6DEC8] rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <mat-icon class="!text-sm !w-4 !h-4">close</mat-icon>
+                      <span>Annuler</span>
+                    </button>
+                    <button
+                      type="submit"
+                      [disabled]="isSavingEventPhoto() || isProcessingPhotoFile() || !!photoEditorError()"
+                      class="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <mat-icon class="!text-sm !w-4 !h-4">check</mat-icon>
+                      <span>{{ isSavingEventPhoto() ? 'Enregistrement...' : 'Enregistrer' }}</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
             }
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-6 text-white">
-              <p class="text-xs font-medium text-amber-200">Compte à rebours de l'atelier</p>
-              <p class="font-display text-2xl font-bold mt-0.5">
-                Plus que <span class="font-mono-tabular">{{ daysUntilEvent() }}</span> jours avant l'ouverture des cadeaux
-              </p>
-            </div>
           </div>
         </section>
       }

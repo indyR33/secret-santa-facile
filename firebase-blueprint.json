@@ -17,6 +17,12 @@
           "minLength": 0,
           "maxLength": 240
         },
+        "coverImageUrl": {
+          "type": "string",
+          "description": "Photo personnalisée de l'atelier (illustration locale, URL HTTPS ou JPEG redimensionné en base64).",
+          "minLength": 0,
+          "maxLength": 180000
+        },
         "eventDate": {
           "type": "string",
           "description": "Date prévue pour l'échange des cadeaux (format ISO YYYY-MM-DD).",

@@ -20,6 +20,7 @@ import {
   SecretSantaEvent,
   WishItem,
   WishPriority,
+  sanitizeCoverImageUrl,
 } from './models/secret-santa.model';
 import { SecretSantaStore } from './services/secret-santa-store';
 
@@ -41,13 +42,43 @@ export class App implements OnInit {
   readonly envelopeImageUrl = '/src/assets/images/card_secret_envelope_1794215680737.jpg';
   readonly mailboxImageUrl = '/src/assets/images/post_office_mailbox_1794215681624.jpg';
 
+  readonly workshopPhotoPresets: readonly { label: string; url: string }[] = [
+    { label: 'Atelier du Père Noël', url: '/src/assets/images/hero_santa_workshop_1794215680024.jpg' },
+    { label: 'Boîte aux lettres', url: '/src/assets/images/post_office_mailbox_1794215681624.jpg' },
+    { label: 'Enveloppe scellée', url: '/src/assets/images/card_secret_envelope_1794215680737.jpg' },
+    { label: 'Cadeau de Noël', url: '/assets/images/guide_gift_progress_1796226851867.jpg' },
+  ];
+
   readonly brokenImages = signal<Record<string, boolean>>({});
 
   // Navigation principale (4 vues)
   readonly activeSection = signal<ActiveSection>('workshop');
   readonly showNewEventModal = signal<boolean>(false);
+  readonly isEditingEventHeader = signal<boolean>(false);
+  readonly isSavingEventHeader = signal<boolean>(false);
+  readonly isEditingEventPhoto = signal<boolean>(false);
+  readonly isSavingEventPhoto = signal<boolean>(false);
+  readonly isProcessingPhotoFile = signal<boolean>(false);
+  readonly photoEditorError = signal<string | null>(null);
+  readonly draftPhotoUrl = signal<string>('');
   readonly eventToDelete = signal<SecretSantaEvent | null>(null);
   readonly isDeletingEvent = signal<boolean>(false);
+
+  readonly activeHeroImageUrl = computed<string>(() => {
+    const custom = sanitizeCoverImageUrl(this.store.activeEvent()?.coverImageUrl);
+    return custom || this.heroImageUrl;
+  });
+
+  readonly canEditActiveEvent = computed<boolean>(() => {
+    const evt = this.store.activeEvent();
+    if (!evt || this.store.isGuestMode()) return false;
+    if (evt.status === 'completed') return false;
+    const user = this.store.currentUser();
+    if (user) {
+      return evt.ownerId === user.uid;
+    }
+    return true;
+  });
 
   // Authentification de l'organisateur (Google SSO ou Email & Mot de passe)
   readonly showAuthModal = signal<boolean>(false);
@@ -107,6 +138,15 @@ export class App implements OnInit {
     eventDate: ['2026-12-24', [Validators.required]],
     location: ['Salon familial · Lyon', [Validators.required, Validators.maxLength(120)]],
     budget: [30, [Validators.required, Validators.min(1), Validators.max(10000)]],
+  });
+
+  readonly editEventHeaderForm = this.fb.nonNullable.group({
+    title: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(100)]],
+    subtitle: ['', [Validators.maxLength(240)]],
+  });
+
+  readonly editEventPhotoForm = this.fb.nonNullable.group({
+    imageUrl: ['', [Validators.maxLength(1000)]],
   });
 
   readonly participantForm = this.fb.nonNullable.group({
@@ -585,8 +625,209 @@ export class App implements OnInit {
     const select = event.target as HTMLSelectElement | null;
     if (select && select.value) {
       this.store.selectEvent(select.value);
+      this.isEditingEventHeader.set(false);
+      this.isEditingEventPhoto.set(false);
+      this.photoEditorError.set(null);
+      this.brokenImages.update((prev) => ({ ...prev, hero: false }));
       this.unlockedParticipantId.set(null);
       this.selectedParticipantForPin.set(null);
+    }
+  }
+
+  startEditEventPhoto(evt: SecretSantaEvent): void {
+    if (!this.canEditActiveEvent()) return;
+    const current = sanitizeCoverImageUrl(evt.coverImageUrl) ?? '';
+    this.draftPhotoUrl.set(current);
+    this.editEventPhotoForm.setValue({
+      imageUrl: current.startsWith('https://') ? current : '',
+    });
+    this.photoEditorError.set(null);
+    this.isEditingEventPhoto.set(true);
+  }
+
+  cancelEditEventPhoto(): void {
+    this.isEditingEventPhoto.set(false);
+    this.photoEditorError.set(null);
+  }
+
+  selectPhotoPreset(url: string): void {
+    const safeUrl = sanitizeCoverImageUrl(url);
+    if (safeUrl === null) return;
+    this.draftPhotoUrl.set(safeUrl === this.heroImageUrl ? '' : safeUrl);
+    this.editEventPhotoForm.setValue({ imageUrl: '' });
+    this.photoEditorError.set(null);
+  }
+
+  resetDraftPhotoToDefault(): void {
+    this.draftPhotoUrl.set('');
+    this.editEventPhotoForm.setValue({ imageUrl: '' });
+    this.photoEditorError.set(null);
+  }
+
+  onPhotoUrlInputChange(): void {
+    const raw = this.editEventPhotoForm.controls.imageUrl.value.trim();
+    if (!raw) {
+      this.photoEditorError.set(null);
+      if (this.draftPhotoUrl().startsWith('https://')) {
+        this.draftPhotoUrl.set('');
+      }
+      return;
+    }
+    const safeUrl = sanitizeCoverImageUrl(raw);
+    if (!safeUrl || !safeUrl.startsWith('https://')) {
+      this.photoEditorError.set('Veuillez saisir une adresse HTTPS valide (ex. https://...).');
+      return;
+    }
+    this.photoEditorError.set(null);
+    this.draftPhotoUrl.set(safeUrl);
+  }
+
+  async onWorkshopPhotoFileSelected(event: Event): Promise<void> {
+    if (!this.isBrowser) return;
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    // Réinitialiser la valeur pour permettre de re-sélectionner le même fichier
+    if (input) {
+      input.value = '';
+    }
+
+    const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    if (!allowedMimeTypes.has(file.type)) {
+      this.photoEditorError.set('Format non supporté : choisissez un fichier JPEG, PNG ou WebP.');
+      return;
+    }
+
+    if (file.size > 8 * 1024 * 1024) {
+      this.photoEditorError.set('Le fichier est trop volumineux (8 Mo maximum).');
+      return;
+    }
+
+    this.isProcessingPhotoFile.set(true);
+    this.photoEditorError.set(null);
+    const objectUrl = URL.createObjectURL(file);
+
+    try {
+      const encodedJpeg = await this.compressImageToSafeJpegDataUrl(objectUrl);
+      if (!encodedJpeg) {
+        this.photoEditorError.set("Impossible d'optimiser cette image. Essayez un autre fichier.");
+        return;
+      }
+      this.draftPhotoUrl.set(encodedJpeg);
+      this.editEventPhotoForm.setValue({ imageUrl: '' });
+    } catch {
+      this.photoEditorError.set("Impossible de lire ce fichier image.");
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+      this.isProcessingPhotoFile.set(false);
+    }
+  }
+
+  private compressImageToSafeJpegDataUrl(objectUrl: string): Promise<string | null> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxWidth = 960;
+          const maxHeight = 720;
+          let targetW = img.naturalWidth || 800;
+          let targetH = img.naturalHeight || 600;
+          const ratio = Math.min(maxWidth / targetW, maxHeight / targetH, 1);
+          targetW = Math.max(1, Math.round(targetW * ratio));
+          targetH = Math.max(1, Math.round(targetH * ratio));
+
+          const canvas = document.createElement('canvas');
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(null);
+            return;
+          }
+
+          // Fond chaud pour les PNG transparents et ré-encodage complet (supprime les métadonnées EXIF)
+          ctx.fillStyle = '#2C1810';
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+
+          const qualities = [0.8, 0.7, 0.58, 0.45];
+          for (const quality of qualities) {
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            const verified = sanitizeCoverImageUrl(dataUrl);
+            if (verified) {
+              resolve(verified);
+              return;
+            }
+          }
+          resolve(null);
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = objectUrl;
+    });
+  }
+
+  async submitEditEventPhoto(): Promise<void> {
+    const evt = this.store.activeEvent();
+    if (!evt || !this.canEditActiveEvent() || this.isProcessingPhotoFile()) return;
+
+    const typedUrl = this.editEventPhotoForm.controls.imageUrl.value.trim();
+    let candidate = this.draftPhotoUrl();
+    if (typedUrl) {
+      const safeTyped = sanitizeCoverImageUrl(typedUrl);
+      if (!safeTyped || !safeTyped.startsWith('https://')) {
+        this.photoEditorError.set('Veuillez saisir une adresse HTTPS valide (ex. https://...).');
+        return;
+      }
+      candidate = safeTyped;
+    }
+
+    this.isSavingEventPhoto.set(true);
+    try {
+      const ok = await this.store.updateEventCoverImage(evt.id, candidate);
+      if (ok) {
+        this.brokenImages.update((prev) => ({ ...prev, hero: false }));
+        this.isEditingEventPhoto.set(false);
+        this.photoEditorError.set(null);
+      }
+    } finally {
+      this.isSavingEventPhoto.set(false);
+    }
+  }
+
+  startEditEventHeader(evt: SecretSantaEvent): void {
+    if (!this.canEditActiveEvent()) return;
+    this.editEventHeaderForm.setValue({
+      title: evt.title,
+      subtitle: evt.subtitle ?? '',
+    });
+    this.editEventHeaderForm.markAsPristine();
+    this.isEditingEventHeader.set(true);
+  }
+
+  cancelEditEventHeader(): void {
+    this.isEditingEventHeader.set(false);
+  }
+
+  async submitEditEventHeader(): Promise<void> {
+    const evt = this.store.activeEvent();
+    if (!evt || !this.canEditActiveEvent()) return;
+    if (this.editEventHeaderForm.invalid) {
+      this.editEventHeaderForm.markAllAsTouched();
+      return;
+    }
+    const { title, subtitle } = this.editEventHeaderForm.getRawValue();
+    this.isSavingEventHeader.set(true);
+    try {
+      const ok = await this.store.updateEventHeader(evt.id, { title, subtitle });
+      if (ok) {
+        this.isEditingEventHeader.set(false);
+      }
+    } finally {
+      this.isSavingEventHeader.set(false);
     }
   }
 

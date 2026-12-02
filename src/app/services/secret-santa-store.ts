@@ -44,6 +44,7 @@ import {
   SecretSantaEvent,
   WishItem,
   WishPriority,
+  sanitizeCoverImageUrl,
 } from '../models/secret-santa.model';
 import { DrawEngine } from './draw-engine';
 
@@ -422,6 +423,7 @@ export class SecretSantaStore {
             id: docSnap.id,
             title: String(d['title'] ?? ''),
             subtitle: String(d['subtitle'] ?? ''),
+            coverImageUrl: sanitizeCoverImageUrl(String(d['coverImageUrl'] ?? '')) ?? '',
             eventDate: String(d['eventDate'] ?? ''),
             location: String(d['location'] ?? ''),
             budget: Number(d['budget'] ?? 25),
@@ -595,6 +597,7 @@ export class SecretSantaStore {
             id: snap.id,
             title: String(d['title'] ?? ''),
             subtitle: String(d['subtitle'] ?? ''),
+            coverImageUrl: sanitizeCoverImageUrl(String(d['coverImageUrl'] ?? '')) ?? '',
             eventDate: String(d['eventDate'] ?? ''),
             location: String(d['location'] ?? ''),
             budget: Number(d['budget'] ?? 25),
@@ -1077,6 +1080,123 @@ export class SecretSantaStore {
     this.activeEventId.set(eventId);
     this.showToast(`Événement « ${cleanTitle} » créé.`);
     return eventId;
+  }
+
+  /**
+   * Mise à jour du titre et de la description de l'atelier par l'organisateur.
+   */
+  async updateEventHeader(
+    eventId: string,
+    payload: { title: string; subtitle: string }
+  ): Promise<boolean> {
+    const evt = this.events().find((e) => e.id === eventId);
+    if (!evt) return false;
+    if (evt.status === 'completed') {
+      this.showToast("Impossible de modifier un atelier déjà terminé.");
+      return false;
+    }
+
+    const cleanTitle = payload.title.trim().slice(0, BLUEPRINT_CONSTRAINTS.EVENT_TITLE_MAX);
+    const cleanSubtitle = payload.subtitle.trim().slice(0, BLUEPRINT_CONSTRAINTS.EVENT_SUBTITLE_MAX);
+
+    if (cleanTitle.length < 2) {
+      this.showToast('Le titre doit contenir au moins 2 caractères.');
+      return false;
+    }
+
+    if (this.isCloudConnected() && this.db && this.currentUser()) {
+      const uid = this.currentUser()!.uid;
+      if (evt.ownerId !== uid) {
+        this.showToast("Seul l'organisateur peut modifier cet atelier.");
+        return false;
+      }
+      const path = `events/${eventId}`;
+      try {
+        await updateDoc(doc(this.db, 'events', eventId), {
+          title: cleanTitle,
+          subtitle: cleanSubtitle,
+          updatedAt: serverTimestamp(),
+        });
+        this.showToast("Titre et description de l'atelier mis à jour !");
+        return true;
+      } catch (error) {
+        this.handleFirestoreError(error, OperationType.UPDATE, path);
+        return false;
+      }
+    }
+
+    this.localEvents.update((list) =>
+      list.map((e) =>
+        e.id === eventId
+          ? {
+              ...e,
+              title: cleanTitle,
+              subtitle: cleanSubtitle,
+            }
+          : e
+      )
+    );
+    this.showToast("Titre et description de l'atelier mis à jour !");
+    return true;
+  }
+
+  /**
+   * Mise à jour sécurisée de la photo de couverture de l'atelier par l'organisateur.
+   */
+  async updateEventCoverImage(eventId: string, rawCoverImageUrl: string): Promise<boolean> {
+    const evt = this.events().find((e) => e.id === eventId);
+    if (!evt) return false;
+    if (evt.status === 'completed') {
+      this.showToast("Impossible de modifier un atelier déjà terminé.");
+      return false;
+    }
+
+    const cleanUrl = sanitizeCoverImageUrl(rawCoverImageUrl);
+    if (cleanUrl === null) {
+      this.showToast(
+        "Image non valide : utilisez un fichier JPEG/PNG/WebP ou un lien sécurisé commençant par https://."
+      );
+      return false;
+    }
+
+    if (this.isCloudConnected() && this.db && this.currentUser()) {
+      const uid = this.currentUser()!.uid;
+      if (evt.ownerId !== uid) {
+        this.showToast("Seul l'organisateur peut modifier cet atelier.");
+        return false;
+      }
+      const path = `events/${eventId}`;
+      try {
+        await updateDoc(doc(this.db, 'events', eventId), {
+          coverImageUrl: cleanUrl,
+          updatedAt: serverTimestamp(),
+        });
+        this.showToast(
+          cleanUrl
+            ? "Photo de l'atelier mise à jour !"
+            : "Photo par défaut de l'atelier restaurée."
+        );
+        return true;
+      } catch (error) {
+        this.handleFirestoreError(error, OperationType.UPDATE, path);
+        return false;
+      }
+    }
+
+    this.localEvents.update((list) =>
+      list.map((e) =>
+        e.id === eventId
+          ? {
+              ...e,
+              coverImageUrl: cleanUrl,
+            }
+          : e
+      )
+    );
+    this.showToast(
+      cleanUrl ? "Photo de l'atelier mise à jour !" : "Photo par défaut de l'atelier restaurée."
+    );
+    return true;
   }
 
   /**

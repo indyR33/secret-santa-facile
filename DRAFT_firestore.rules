@@ -41,6 +41,15 @@ service cloud.firestore {
     // =========================================================================
     // 2. BLUEPRINTS DE VALIDATION (Anti-Update-Gap)
     // =========================================================================
+    function isValidCoverImageUrl(url) {
+      return url is string && (
+        url.size() == 0 ||
+        (url.size() <= 200 && url.matches('^/(src/)?assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')) ||
+        (url.size() <= 1000 && url.matches('^https://[^\\s<>"\']+$')) ||
+        (url.size() >= 24 && url.size() <= 180000 && url[0:23] == 'data:image/jpeg;base64,')
+      );
+    }
+
     function isValidSecretSantaEvent(data) {
       return data.keys().hasAll([
           'title', 'subtitle', 'eventDate', 'location', 'budget',
@@ -48,10 +57,11 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'title', 'subtitle', 'eventDate', 'location', 'budget',
-          'inviteCode', 'status', 'ownerId', 'createdAt', 'updatedAt'
+          'inviteCode', 'status', 'ownerId', 'createdAt', 'updatedAt', 'coverImageUrl'
         ]) &&
         data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
         data.subtitle is string && data.subtitle.size() >= 0 && data.subtitle.size() <= 240 &&
+        (!('coverImageUrl' in data) || isValidCoverImageUrl(data.coverImageUrl)) &&
         data.eventDate is string && data.eventDate.size() >= 8 && data.eventDate.size() <= 30 &&
         data.location is string && data.location.size() >= 1 && data.location.size() <= 120 &&
         data.budget is number && data.budget >= 1 && data.budget <= 10000 &&
@@ -169,8 +179,8 @@ service cloud.firestore {
         incoming().ownerId == existing().ownerId &&
         incoming().createdAt == existing().createdAt &&
         existing().status != 'completed' && (
-          // Action 1 : Mise à jour des détails de l'événement
-          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'eventDate', 'location', 'budget', 'updatedAt']) ||
+          // Action 1 : Mise à jour des détails et photo de l'événement
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'eventDate', 'location', 'budget', 'coverImageUrl', 'updatedAt']) ||
           // Action 2 : Changement d'état du tirage (draft -> drawn -> completed)
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
         )
