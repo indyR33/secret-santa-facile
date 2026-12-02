@@ -747,6 +747,12 @@ export class App implements OnInit {
         const link = `${baseUrl}?event=${encodeURIComponent(evtId)}&participant=${encodeURIComponent(p.id)}`;
         return `• ${p.name} : ${link}`;
       }),
+      '',
+      `📖 Mode d'emploi du Participant (sans compte) :`,
+      `1. Ouvrir son lien secret : cliquez simplement sur votre lien ci-dessus (aucune inscription demandée).`,
+      `2. Déverrouiller sa mission : saisissez le code PIN à 4 chiffres reçu en privé pour découvrir votre destinataire, le budget et ses envies. Vous pouvez ensuite personnaliser votre PIN et reverrouiller votre enveloppe.`,
+      `3. Mettre à jour son cadeau : indiquez votre progression (En réflexion, Acheté, Emballé, Prêt !) pour informer le groupe sans dévoiler votre identité.`,
+      `4. Compléter sa liste & discuter : ajoutez vos souhaits dans « Listes de Souhaits / Idées » et posez des questions anonymes à votre cible ou répondez à votre Père Noël dans « Poste Anonyme ».`,
     ];
 
     const fullText = lines.join('\n');
@@ -754,7 +760,7 @@ export class App implements OnInit {
       void navigator.clipboard.writeText(fullText);
     }
     this.store.showToast(
-      `Tous les liens secrets (${participants.length}) ont été copiés dans le presse-papiers !`
+      `Tous les liens secrets (${participants.length}) et le mode d'emploi ont été copiés dans le presse-papiers !`
     );
   }
 

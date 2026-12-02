@@ -463,7 +463,7 @@
                     type="button"
                     (click)="copyAllSecretParticipantLinks()"
                     class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0F766E] bg-[#F0FDFA] hover:bg-[#CCFBF1] border border-[#99F6E4] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    title="Copier tous les liens secrets de l'atelier dans le presse-papiers (sans codes PIN)"
+                    title="Copier tous les liens secrets et le mode d'emploi participant dans le presse-papiers (sans codes PIN)"
                   >
                     <mat-icon class="!text-sm !w-4 !h-4">content_copy</mat-icon>
                     <span>Copier tous les liens secrets</span>
@@ -2574,25 +2574,108 @@
               </section>
             }
 
-            <section class="p-4 rounded-xl bg-[#F0FDF4]/70 border border-[#BBF7D0] space-y-2.5">
+            <section class="p-4 rounded-xl bg-[#F0FDF4]/70 border border-[#BBF7D0] space-y-3.5">
               <div class="flex items-center gap-2 text-[#166534]">
                 <mat-icon class="!text-base !w-4 !h-4">redeem</mat-icon>
                 <h4 class="text-xs font-bold uppercase tracking-wide">
                   {{ store.isGuestMode() ? 'Guide du Participant (sans compte)' : '2. Guide du Participant (sans compte)' }}
                 </h4>
               </div>
-              <ol class="list-decimal pl-5 space-y-1.5">
-                <li>
-                  <strong class="text-[#1E1B18]">Ouvrir son lien secret :</strong> cliquez simplement sur le lien envoyé par l'organisateur (aucune inscription demandée).
+              <ol class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <li class="rounded-xl bg-white/95 border border-[#BBF7D0] overflow-hidden shadow-xs flex flex-col">
+                  <div class="relative aspect-4/3 w-full overflow-hidden bg-[#FAF6EE] border-b border-[#E6DEC8]/70">
+                    <img
+                      src="/assets/images/guide_secret_link_1796226850129.jpg"
+                      alt="Illustration d'une invitation festive reliée à un téléphone par un ruban doré"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover"
+                    />
+                    <span
+                      class="absolute top-2.5 left-2.5 w-6 h-6 rounded-full bg-[#166534] text-white text-[11px] font-bold flex items-center justify-center shadow-sm"
+                      aria-hidden="true"
+                    >
+                      1
+                    </span>
+                  </div>
+                  <div class="p-3 space-y-1 flex-1">
+                    <h5 class="text-xs font-bold text-[#1E1B18]">Ouvrir son lien secret</h5>
+                    <p class="text-[11.5px] text-[#5C5346] leading-relaxed">
+                      Cliquez simplement sur le lien envoyé par l'organisateur (aucune inscription demandée).
+                    </p>
+                  </div>
                 </li>
-                <li>
-                  <strong class="text-[#1E1B18]">Déverrouiller sa mission :</strong> saisissez le code PIN à 4 chiffres reçu en privé pour découvrir votre destinataire, le budget et ses envies. Vous pouvez ensuite personnaliser votre PIN et reverrouiller votre enveloppe.
+
+                <li class="rounded-xl bg-white/95 border border-[#BBF7D0] overflow-hidden shadow-xs flex flex-col">
+                  <div class="relative aspect-4/3 w-full overflow-hidden bg-[#FAF6EE] border-b border-[#E6DEC8]/70">
+                    <img
+                      src="/assets/images/guide_pin_envelope_1796226850077.jpg"
+                      alt="Illustration d'une enveloppe scellée à la cire rouge déverrouillée par un cadenas doré"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover"
+                    />
+                    <span
+                      class="absolute top-2.5 left-2.5 w-6 h-6 rounded-full bg-[#166534] text-white text-[11px] font-bold flex items-center justify-center shadow-sm"
+                      aria-hidden="true"
+                    >
+                      2
+                    </span>
+                  </div>
+                  <div class="p-3 space-y-1 flex-1">
+                    <h5 class="text-xs font-bold text-[#1E1B18]">Déverrouiller sa mission</h5>
+                    <p class="text-[11.5px] text-[#5C5346] leading-relaxed">
+                      Saisissez le code PIN à 4 chiffres reçu en privé pour découvrir votre destinataire, le budget et ses envies. Vous pouvez ensuite personnaliser votre PIN et reverrouiller votre enveloppe.
+                    </p>
+                  </div>
                 </li>
-                <li>
-                  <strong class="text-[#1E1B18]">Mettre à jour son cadeau :</strong> indiquez votre progression (<em>En réflexion</em>, <em>Acheté</em>, <em>Emballé</em>, <em>Prêt !</em>) pour informer le groupe sans dévoiler votre identité.
+
+                <li class="rounded-xl bg-white/95 border border-[#BBF7D0] overflow-hidden shadow-xs flex flex-col">
+                  <div class="relative aspect-4/3 w-full overflow-hidden bg-[#FAF6EE] border-b border-[#E6DEC8]/70">
+                    <img
+                      src="/assets/images/guide_gift_progress_1796226851867.jpg"
+                      alt="Illustration d'un cadeau de Noël emballé avec un ruban rouge et vert sapin"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover"
+                    />
+                    <span
+                      class="absolute top-2.5 left-2.5 w-6 h-6 rounded-full bg-[#166534] text-white text-[11px] font-bold flex items-center justify-center shadow-sm"
+                      aria-hidden="true"
+                    >
+                      3
+                    </span>
+                  </div>
+                  <div class="p-3 space-y-1 flex-1">
+                    <h5 class="text-xs font-bold text-[#1E1B18]">Mettre à jour son cadeau</h5>
+                    <p class="text-[11.5px] text-[#5C5346] leading-relaxed">
+                      Indiquez votre progression (<em>En réflexion</em>, <em>Acheté</em>, <em>Emballé</em>, <em>Prêt !</em>) pour informer le groupe sans dévoiler votre identité.
+                    </p>
+                  </div>
                 </li>
-                <li>
-                  <strong class="text-[#1E1B18]">Compléter sa liste &amp; discuter :</strong> ajoutez vos souhaits dans <em>Listes de Souhaits / Idées</em> et posez des questions anonymes à votre cible ou répondez à votre Père Noël dans <em>Poste Anonyme</em>.
+
+                <li class="rounded-xl bg-white/95 border border-[#BBF7D0] overflow-hidden shadow-xs flex flex-col">
+                  <div class="relative aspect-4/3 w-full overflow-hidden bg-[#FAF6EE] border-b border-[#E6DEC8]/70">
+                    <img
+                      src="/assets/images/guide_wishlist_post_1796226849984.jpg"
+                      alt="Illustration d'une boîte aux lettres festive rouge, d'un parchemin de souhaits et d'enveloppes anonymes"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover"
+                    />
+                    <span
+                      class="absolute top-2.5 left-2.5 w-6 h-6 rounded-full bg-[#166534] text-white text-[11px] font-bold flex items-center justify-center shadow-sm"
+                      aria-hidden="true"
+                    >
+                      4
+                    </span>
+                  </div>
+                  <div class="p-3 space-y-1 flex-1">
+                    <h5 class="text-xs font-bold text-[#1E1B18]">Compléter sa liste &amp; discuter</h5>
+                    <p class="text-[11.5px] text-[#5C5346] leading-relaxed">
+                      Ajoutez vos souhaits dans <em>Listes de Souhaits / Idées</em> et posez des questions anonymes à votre cible ou répondez à votre Père Noël dans <em>Poste Anonyme</em>.
+                    </p>
+                  </div>
                 </li>
               </ol>
             </section>
