@@ -1466,20 +1466,58 @@
             </div>
 
             <form [formGroup]="wishForm" (ngSubmit)="submitWishItem()" class="space-y-4">
-              <div>
-                <label for="wishParticipant" class="block text-xs font-semibold text-[#1E1B18] mb-1">
-                  Pour la liste de souhaits de :
-                </label>
-                <select
-                  id="wishParticipant"
-                  formControlName="participantId"
-                  class="w-full px-3 py-2 text-sm bg-[#F7F2E7] border border-[#E6DEC8] rounded-xl"
-                >
-                  @for (p of store.participants(); track p.id) {
-                    <option [value]="p.id">{{ p.name }}</option>
-                  }
-                </select>
-              </div>
+              @if (unlockedParticipant(); as me) {
+                <div>
+                  <span class="block text-xs font-semibold text-[#1E1B18] mb-1">
+                    Pour votre liste de souhaits :
+                  </span>
+                  <div class="flex items-center justify-between gap-2 px-3 py-2 text-sm bg-[#F7F2E7] border border-[#E6DEC8] rounded-xl">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span
+                        class="w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold text-white shrink-0"
+                        [style.background-color]="me.avatarColor"
+                      >
+                        {{ getParticipantInitials(me.name) }}
+                      </span>
+                      <span class="font-semibold text-[#1E1B18] truncate">{{ me.name }}</span>
+                    </div>
+                    <span class="text-[11px] font-medium text-[#166534] shrink-0">Ma liste</span>
+                  </div>
+                </div>
+              } @else if (store.isGuestMode()) {
+                <div class="p-3.5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#991B1B] space-y-2">
+                  <div class="flex items-center gap-2 font-semibold">
+                    <mat-icon class="!text-base !w-4 !h-4 shrink-0">lock</mat-icon>
+                    <span>Identité requise pour ajouter un souhait</span>
+                  </div>
+                  <p class="text-[#5C5346]">
+                    Déverrouillez d'abord votre enveloppe avec votre code PIN afin d'ajouter des idées cadeaux dans votre propre liste.
+                  </p>
+                  <button
+                    type="button"
+                    (click)="setSection('reveal')"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#C81E32] hover:bg-[#A61728] rounded-lg transition-colors cursor-pointer"
+                  >
+                    <mat-icon class="!text-sm !w-4 !h-4">lock_open</mat-icon>
+                    <span>Saisir mon code PIN</span>
+                  </button>
+                </div>
+              } @else {
+                <div>
+                  <label for="wishParticipant" class="block text-xs font-semibold text-[#1E1B18] mb-1">
+                    Pour la liste de souhaits de :
+                  </label>
+                  <select
+                    id="wishParticipant"
+                    formControlName="participantId"
+                    class="w-full px-3 py-2 text-sm bg-[#F7F2E7] border border-[#E6DEC8] rounded-xl"
+                  >
+                    @for (p of store.participants(); track p.id) {
+                      <option [value]="p.id">{{ p.name }}</option>
+                    }
+                  </select>
+                </div>
+              }
 
               <div>
                 <label for="wishTitle" class="block text-xs font-semibold text-[#1E1B18] mb-1">
@@ -1553,7 +1591,7 @@
 
               <button
                 type="submit"
-                [disabled]="wishForm.invalid"
+                [disabled]="wishForm.invalid || (store.isGuestMode() && !unlockedParticipant())"
                 class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#C81E32] hover:bg-[#A61728] disabled:opacity-40 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <mat-icon class="!text-lg !w-5 !h-5">add_shopping_cart</mat-icon>
@@ -2978,7 +3016,7 @@
           class="inline-flex items-center gap-1 hover:text-[#1E1B18] underline-offset-4 hover:underline"
         >
           <mat-icon class="!text-sm !w-4 !h-4">mail_outline</mat-icon>
-          <span>Contact RGPD ({{ rgpdEmail }})</span>
+          <span>Contact RGPD</span>
         </a>
       </div>
 

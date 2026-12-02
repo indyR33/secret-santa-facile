@@ -95,9 +95,9 @@ export class App implements OnInit {
   readonly transmittedPinMap = signal<Record<string, boolean>>({});
 
   // Métadonnées auteur, RGPD & consentement cookies / stockage local
-  readonly appAuthor = 'Richard Digonal';
+  readonly appAuthor = 'Richard D.';
   readonly appRepoUrl = 'https://github.com/indyR33/secret-santa-facile';
-  readonly rgpdEmail = 'richard.digonal+santa@gmail.com';
+  readonly rgpdEmail = '62880332+indyR33@users.noreply.github.com';
   readonly showRgpdModal = signal<boolean>(false);
   readonly showHelpModal = signal<boolean>(false);
   readonly activeHelpTab = signal<'guide' | 'faq'>('guide');
@@ -410,6 +410,20 @@ export class App implements OnInit {
             `Bienvenue ${found.name} ! Déverrouillez votre enveloppe secrète avec votre code PIN.`
           );
         }
+      }
+
+      // Synchronise le destinataire du formulaire de souhait :
+      // si un participant est connecté via son PIN, il ne peut ajouter des idées que pour lui-même.
+      const unlocked = this.unlockedParticipant();
+      if (unlocked) {
+        if (this.wishForm.controls.participantId.value !== unlocked.id) {
+          this.wishForm.patchValue({ participantId: unlocked.id });
+        }
+      } else if (
+        participants.length > 0 &&
+        !participants.some((p) => p.id === this.wishForm.controls.participantId.value)
+      ) {
+        this.wishForm.patchValue({ participantId: participants[0].id });
       }
     });
   }
@@ -944,12 +958,14 @@ export class App implements OnInit {
     this.unlockedParticipantId.set(target.id);
     this.selectedParticipantForPin.set(null);
     this.changePinForm.patchValue({ newPinCode: target.pinCode });
+    this.wishForm.patchValue({ participantId: target.id });
     await this.store.markRevealed(target.id);
   }
 
   lockCurrentSession(): void {
     this.unlockedParticipantId.set(null);
     this.selectedParticipantForPin.set(null);
+    this.wishForm.patchValue({ participantId: this.store.participants()[0]?.id ?? '' });
     this.store.showToast('Enveloppe secrète refermée et verrouillée.');
   }
 
@@ -1041,13 +1057,17 @@ export class App implements OnInit {
   }
 
   async submitWishItem(): Promise<void> {
+    const unlocked = this.unlockedParticipant();
+    if (this.store.isGuestMode() && !unlocked) {
+      this.store.showToast("Déverrouillez d'abord votre enveloppe avec votre code PIN.");
+      return;
+    }
+
     if (this.wishForm.invalid) return;
     const val = this.wishForm.getRawValue();
-    const participantId =
-      val.participantId ||
-      this.unlockedParticipant()?.id ||
-      this.store.participants()[0]?.id ||
-      '';
+    const participantId = unlocked
+      ? unlocked.id
+      : val.participantId || this.store.participants()[0]?.id || '';
     if (!participantId) return;
 
     await this.store.addWishItem({
