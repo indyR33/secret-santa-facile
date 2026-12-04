@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -112,6 +113,41 @@ export class App implements OnInit {
 
   // Canal actif dans le Bureau de Poste Anonyme ('to_target' = j'écris à ma cible, 'from_santa' = je réponds à mon Père Noël)
   readonly activeChatChannel = signal<'to_target' | 'from_santa'>('to_target');
+
+  // Suivi des messages non lus pour le Poste Anonyme (par participant et événement)
+  private readonly lastReadMessagesMapStorageKey = 'ssf_last_read_messages_v2';
+  readonly lastReadMessagesMap = signal<Record<string, number>>({});
+
+  private getMessageTimestamp(m: AnonymousMessage): number {
+    return (
+      this.store.extractTimestampDate(m.createdAt)?.getTime() ||
+      (m.createdAtIso ? Date.parse(m.createdAtIso) : 0)
+    );
+  }
+
+  private readonly incomingMessagesForUnlocked = computed<AnonymousMessage[]>(() => {
+    const me = this.unlockedParticipant();
+    if (!me) return [];
+    return this.store.messages().filter((m) => {
+      const fromMySanta = m.targetParticipantId === me.id && m.senderRole === 'santa';
+      const fromMyTarget =
+        Boolean(me.assignedToId) &&
+        m.targetParticipantId === me.assignedToId &&
+        m.senderRole === 'recipient';
+      return fromMySanta || fromMyTarget;
+    });
+  });
+
+  readonly hasUnreadMessages = computed<boolean>(() => {
+    if (this.activeSection() === 'messages') return false;
+    const me = this.unlockedParticipant();
+    if (!me) return false;
+    const incoming = this.incomingMessagesForUnlocked();
+    if (incoming.length === 0) return false;
+    const key = `${me.eventId}_${me.id}`;
+    const lastRead = this.lastReadMessagesMap()[key] ?? 0;
+    return incoming.some((m) => this.getMessageTimestamp(m) > lastRead);
+  });
 
   // Formulaires réactifs
   readonly authEmailForm = this.fb.nonNullable.group({
@@ -426,10 +462,62 @@ export class App implements OnInit {
         this.wishForm.patchValue({ participantId: participants[0].id });
       }
     });
+
+    effect(() => {
+      if (this.activeSection() !== 'messages') return;
+      const me = this.unlockedParticipant();
+      if (!me) return;
+      const incoming = this.incomingMessagesForUnlocked();
+      const maxIncoming = incoming.reduce(
+        (max, m) => Math.max(max, this.getMessageTimestamp(m)),
+        0
+      );
+      this.markMessagesAsReadFor(me, maxIncoming);
+    });
+  }
+
+  private markMessagesAsReadFor(me: Participant, maxIncoming: number): void {
+    const key = `${me.eventId}_${me.id}`;
+    const currentMap = untracked(() => this.lastReadMessagesMap());
+    const existing = currentMap[key];
+    if (existing === undefined || existing < maxIncoming) {
+      const nextReadTime = Math.max(Date.now(), maxIncoming);
+      const updated = { ...currentMap, [key]: nextReadTime };
+      this.lastReadMessagesMap.set(updated);
+      if (this.isBrowser) {
+        try {
+          window.localStorage.setItem(
+            this.lastReadMessagesMapStorageKey,
+            JSON.stringify(updated)
+          );
+        } catch {
+          // ignore localStorage errors
+        }
+      }
+    }
   }
 
   ngOnInit(): void {
     this.loadCookieConsent();
+    if (this.isBrowser) {
+      try {
+        const saved = window.localStorage.getItem(this.lastReadMessagesMapStorageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Record<string, unknown>;
+          if (parsed && typeof parsed === 'object') {
+            const sanitized: Record<string, number> = {};
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === 'number' && Number.isFinite(v)) {
+                sanitized[k] = v;
+              }
+            }
+            this.lastReadMessagesMap.set(sanitized);
+          }
+        }
+      } catch {
+        // ignore localStorage errors
+      }
+    }
 
     const firstPart = this.store.participants()[0];
     const secondPart = this.store.participants()[1];
@@ -629,6 +717,16 @@ export class App implements OnInit {
 
   setSection(section: ActiveSection): void {
     this.activeSection.set(section);
+    if (section === 'messages') {
+      const me = this.unlockedParticipant();
+      if (me) {
+        const maxIncoming = this.incomingMessagesForUnlocked().reduce(
+          (max, m) => Math.max(max, this.getMessageTimestamp(m)),
+          0
+        );
+        this.markMessagesAsReadFor(me, maxIncoming);
+      }
+    }
   }
 
   onImageError(key: string): void {

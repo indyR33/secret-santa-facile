@@ -51,13 +51,19 @@
         <button
           type="button"
           (click)="setSection('messages')"
-          class="py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold border hover:bg-[#F7F2E7] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          [class.bg-white]="activeSection() !== 'messages'"
+          [class.border-[#E6DEC8]]="activeSection() !== 'messages'"
+          [class.text-[#1E1B18]]="activeSection() !== 'messages'"
           [class.border-[#C81E32]]="activeSection() === 'messages'"
-          [class.text-[#1E1B18]]="activeSection() === 'messages'"
-          [class.font-semibold]="activeSection() === 'messages'"
-          [class.border-transparent]="activeSection() !== 'messages'"
+          [class.text-[#C81E32]]="activeSection() === 'messages'"
+          [class.bg-[#FEF2F2]]="activeSection() === 'messages'"
+          [class.animate-color-flash]="hasUnreadMessages()"
         >
-          Poste Anonyme
+          <span>Poste Anonyme</span>
+          @if (hasUnreadMessages()) {
+            <span class="w-2 h-2 rounded-full bg-[#C81E32] ring-1 ring-white animate-pulse" title="Nouveau message non lu"></span>
+          }
         </button>
       </nav>
 
